@@ -2724,6 +2724,22 @@
    "ts": "2026-11-28T23:45:01+0000",
    "attempts": 0,
    "action": "own"
+  },
+  "18105665912379077": {
+   "ts": "2026-11-29T17:39:23+0000",
+   "attempts": 1,
+   "action": "template",
+   "templates": [
+    "fandom"
+   ]
+  },
+  "18018835409979312": {
+   "ts": "2026-11-29T17:36:39+0000",
+   "attempts": 1,
+   "action": "emoji",
+   "templates": [
+    "emoji"
+   ]
   }
  }
 }
