@@ -2821,6 +2821,14 @@
    "ts": "2026-11-30T00:21:27+0000",
    "attempts": 0,
    "action": "own"
+  },
+  "17926405080459701": {
+   "ts": "2026-11-30T13:02:27+0000",
+   "attempts": 1,
+   "action": "agreement",
+   "templates": [
+    "agreement"
+   ]
   }
  }
 }
