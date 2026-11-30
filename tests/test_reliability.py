@@ -41,7 +41,7 @@ def test_secret_folder_overrides_config_and_publish_uses_it(monkeypatch):
     fake = Mock()
     fake.list_children.return_value = []
     monkeypatch.setattr(drive, 'Drive', lambda: fake)
-    with pytest.raises(RuntimeError, match='no month folder'):
+    with pytest.raises(RuntimeError, match='no day folder'):
         publish.fetch_post(date(2026, 10, 26), 1)
     fake.list_children.assert_called_once_with('SECRET_ROOT')
 
@@ -163,3 +163,12 @@ def test_retries_stop_after_three_attempts(comment_env):
         state['seen']['target']['retry_after'] = ''
         comments.STATE_FILE.write_text(json.dumps(state))
     assert len(ig.sent) == 3
+
+
+def test_early_month_day_found_in_previous_month_folder():
+    from datetime import date
+    F = drive.DriveFile
+    root = [F(id="nov", name="2026.11", mime=drive.FOLDER_MIME)]
+    kids = {"nov": [F(id="d1", name="1.12.2026", mime=drive.FOLDER_MIME)]}
+    folder, _ = drive.locate_day_folder(lambda i: kids.get(i, []), root, date(2026, 12, 1))
+    assert folder and folder.id == "d1"

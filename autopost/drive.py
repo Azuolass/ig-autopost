@@ -14,7 +14,7 @@ import os
 import re
 from pathlib import Path
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 
 import requests
 
@@ -117,6 +117,19 @@ def find_month_folder(children: list[DriveFile], day: date) -> DriveFile | None:
         if f.mime == FOLDER_MIME and m and int(m[1]) == day.year and int(m[2]) == day.month:
             return f
     return None
+
+
+def locate_day_folder(list_children, root_children: list[DriveFile], day: date):
+    """Day folder in its own month folder, or (early next-month days are sometimes
+    filed there) in the previous month's folder. Returns (folder, warnings)."""
+    prev = (day.replace(day=1) - timedelta(days=1))
+    for d in (day, prev):
+        month = find_month_folder(root_children, d)
+        if month:
+            folder, warns = find_day_folder(list_children(month.id), day)
+            if folder:
+                return folder, warns
+    return None, []
 
 
 def find_day_folder(children: list[DriveFile], day: date) -> tuple[DriveFile | None, list[str]]:

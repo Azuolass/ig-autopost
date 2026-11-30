@@ -68,8 +68,7 @@ def main(argv=None) -> int:
     day = date.fromisoformat(args.start)
     end = date.fromisoformat(args.end)
     while day <= end:
-        month = drive.find_month_folder(root, day)
-        folder, warns = drive.find_day_folder(d.list_children(month.id), day) if month else (None, [])
+        folder, warns = drive.locate_day_folder(d.list_children, root, day)
         if not folder:
             summary.append({"day": day.isoformat(), "error": "no day folder"})
             day += timedelta(days=1)
