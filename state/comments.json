@@ -2966,6 +2966,11 @@
    "attempts": 0,
    "action": "unclear sentence",
    "templates": []
+  },
+  "18061700057662948": {
+   "ts": "2026-12-02T11:59:45+0000",
+   "attempts": 0,
+   "action": "own"
   }
  }
 }
