@@ -2946,6 +2946,12 @@
    "ts": "2026-12-02T19:46:26+0000",
    "attempts": 0,
    "action": "own"
+  },
+  "18133175473857782": {
+   "ts": "2026-12-03T16:52:26+0000",
+   "attempts": 0,
+   "action": "unclear sentence",
+   "templates": []
   }
  }
 }
