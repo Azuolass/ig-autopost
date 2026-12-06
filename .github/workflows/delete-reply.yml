@@ -28,7 +28,7 @@ jobs:
           APPLY: ${{ inputs.apply }}
         run: |
           python3 - <<'PYTHON'
-          import json, os, re, urllib.parse, urllib.request
+          import json, os, re, urllib.error, urllib.parse, urllib.request
           base = "https://graph.instagram.com/v23.0/"
           tok = os.environ["IG_ACCESS_TOKEN"]
           cid = os.environ["CID"].strip(); must = os.environ["MUST"].lower()
@@ -36,8 +36,13 @@ jobs:
           def call(method, path, **q):
               q["access_token"] = tok
               req = urllib.request.Request(base + path + "?" + urllib.parse.urlencode(q), method=method)
-              with urllib.request.urlopen(req, timeout=60) as r:
-                  return json.loads(r.read() or b"{}")
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as r:
+                      return json.loads(r.read() or b"{}")
+              except urllib.error.HTTPError as e:
+                  body = e.read().decode()[:300]
+                  print("HTTP", e.code, path, body)
+                  raise SystemExit(1)
           me = call("GET", "me", fields="username")["username"].lower()
           c = call("GET", cid, fields="id,text,username,timestamp,parent_id")
           print("comment:", c.get("username"), "|", c.get("text"))
@@ -49,11 +54,13 @@ jobs:
                   print("dry run: would delete", cid)
               raise SystemExit(0)
           top = c.get("parent_id") or cid
-          rows = call("GET", top + "/replies", fields="id,text,username,timestamp").get("data", [])
+          rows = call("GET", top + "/replies", fields="id,text,username,timestamp,from").get("data", [])
+          if top != cid:
+              rows += call("GET", cid + "/replies", fields="id,text,username,timestamp,from").get("data", [])
           print("me:", me, "replies:", len(rows))
           for r in rows: print("  reply:", r.get("id"), r.get("username"), r.get("timestamp"), "|", (r.get("text") or "")[:80])
           after = c.get("timestamp", "")
-          ours = [r for r in rows if (r.get("username") or "").lower() == me and must in (r.get("text") or "").lower()
+          ours = [r for r in rows if ((r.get("username") or (r.get("from") or {}).get("username") or "").lower() == me) and must in (r.get("text") or "").lower()
                   and r.get("timestamp", "") >= after]
           ours.sort(key=lambda r: r["timestamp"])
           for r in ours: print("ours:", r["id"], r["timestamp"], "|", r["text"])
