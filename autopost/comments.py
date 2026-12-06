@@ -110,6 +110,9 @@ MENTION = re.compile(r"@[\w.]+")
 OWN_MENTION = re.compile(r"@successhunters[\w.]*", re.I)
 
 
+REQUEST = re.compile(r"\?|\b(order|package|refund|help|contact|email|issue|problem|missing|wrong)\b", re.I)
+
+
 def decide(text: str, matcher: Matcher, rng: random.Random) -> tuple[str | None, list[str], bool, str]:
     """Return (reply or None, template ids, alert, reason).
 
@@ -128,6 +131,9 @@ def decide(text: str, matcher: Matcher, rng: random.Random) -> tuple[str | None,
     if re.search(r"\w\s*(>|<)\s*\w|\bvs\.?\b|better than|\bover\b.*\?", text, re.I) and "?" not in text:
         return None, [], False, "debate"  # fans arguing who is better: stay out
     hits = matcher.templates_for(text)
+    # "DM us your order number" only for a real request. A friendly or unclear
+    # comment never gets it; it falls through to thanks / emoji / a person.
+    hits = [t for t in hits if not t.get("requires_request") or REQUEST.search(text)]
     if hits and hits[0].get("alert"):  # customer issue first, even inside praise
         return combine(hits), [t["id"] for t in hits], True, "template"
     if matcher.is_criticism(text):

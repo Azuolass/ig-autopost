@@ -238,7 +238,8 @@
         "\\bemail\\b"
       ],
       "alert": true,
-      "reply": "DM us your question and order number if you have one. the team will help."
+      "reply": "DM us your question and order number if you have one. the team will help.",
+      "requires_request": true
     },
     {
       "id": "suggestion",

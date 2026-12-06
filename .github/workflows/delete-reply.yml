@@ -1,0 +1,58 @@
+name: Delete one wrong bot reply (on demand)
+
+on:
+  workflow_dispatch:
+    inputs:
+      comment_id:
+        description: "ID of the follower's comment the bot answered wrongly"
+        required: true
+      must_contain:
+        description: "Only delete our reply if its text contains this"
+        required: true
+        default: "order number"
+      apply:
+        description: "yes = delete; anything else = only show"
+        required: true
+        default: "no"
+
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Find and delete our reply
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          CID: ${{ inputs.comment_id }}
+          MUST: ${{ inputs.must_contain }}
+          APPLY: ${{ inputs.apply }}
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, re, urllib.parse, urllib.request
+          base = "https://graph.instagram.com/v23.0/"
+          tok = os.environ["IG_ACCESS_TOKEN"]
+          cid = os.environ["CID"].strip(); must = os.environ["MUST"].lower()
+          assert re.fullmatch(r"\d+", cid)
+          def call(method, path, **q):
+              q["access_token"] = tok
+              req = urllib.request.Request(base + path + "?" + urllib.parse.urlencode(q), method=method)
+              with urllib.request.urlopen(req, timeout=60) as r:
+                  return json.loads(r.read() or b"{}")
+          me = call("GET", "me", fields="username")["username"].lower()
+          c = call("GET", cid, fields="id,text,username,timestamp,parent_id")
+          print("comment:", c.get("username"), "|", c.get("text"))
+          top = c.get("parent_id") or cid
+          rows = call("GET", top + "/replies", fields="id,text,username,timestamp").get("data", [])
+          after = c.get("timestamp", "")
+          ours = [r for r in rows if (r.get("username") or "").lower() == me and must in (r.get("text") or "").lower()
+                  and r.get("timestamp", "") >= after]
+          ours.sort(key=lambda r: r["timestamp"])
+          for r in ours: print("ours:", r["id"], r["timestamp"], "|", r["text"])
+          if not ours:
+              raise SystemExit("no matching reply of ours found")
+          target = ours[0]
+          if os.environ["APPLY"].strip() == "yes":
+              print("delete", target["id"], "->", call("DELETE", target["id"]))
+          else:
+              print("dry run: would delete", target["id"])
+          PYTHON

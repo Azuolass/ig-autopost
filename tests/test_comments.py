@@ -99,3 +99,11 @@ def test_friendly_support_is_not_a_support_ticket(text):
 ])
 def test_real_support_requests_still_get_support(text):
     assert "support" in ids(text)
+
+
+@pytest.mark.parametrize("text", [
+    "great support team on your page",
+    "love the support team energy",
+])
+def test_support_template_needs_a_real_request(text):
+    assert "support" not in ids(text)
