@@ -76,3 +76,26 @@ def test_unclear_sentence_gets_no_emoji():
               "Will Smith shouldn’t be on keep your composure."]:
         reply, _, notify, why = decide(t, M, random.Random(0))
         assert reply is None and notify and why == "unclear sentence"
+
+
+@pytest.mark.parametrize("text", [
+    "u support us —> we support u",
+    "@successhunters.prints u support us —> we support u",
+    "much love and support from Texas",
+    "this helps me stay locked in",
+])
+def test_friendly_support_is_not_a_support_ticket(text):
+    reply, found, alert, _ = decide(text, M, RNG)
+    assert "support" not in found
+    assert not alert
+    assert "order number" not in (reply or "")
+
+
+@pytest.mark.parametrize("text", [
+    "how can I contact customer service?",
+    "I need help with my order",
+    "can someone help me",
+    "what's your email",
+])
+def test_real_support_requests_still_get_support(text):
+    assert "support" in ids(text)

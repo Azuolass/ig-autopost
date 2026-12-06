@@ -63,7 +63,7 @@
     {
       "id": "custom",
       "triggers": [
-        "custom",
+        "\\bcustom\\b",
         "personali[sz]",
         "customi[sz]",
         "my own (design|photo|picture)"
@@ -228,11 +228,14 @@
     {
       "id": "support",
       "triggers": [
-        "support",
-        "contact",
-        "\\bhelp\\b",
-        "customer service",
-        "email"
+        "customer (support|service)",
+        "support (team|email)",
+        "contact (you|u|us|support|someone|the team)",
+        "how (do|can) i (contact|reach|email)",
+        "(need|want|get) (some )?help",
+        "help (me|us|with|please)",
+        "can (you|u|someone|anyone) help",
+        "\\bemail\\b"
       ],
       "alert": true,
       "reply": "DM us your question and order number if you have one. the team will help."
@@ -344,7 +347,8 @@
       "🫡",
       "💵",
       "🖤",
-      "👊"
+      "👊",
+      "\\bsupport(ing|s)?\\b"
     ],
     "replies": [
       "appreciate you. 🫡",
