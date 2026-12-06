@@ -43,6 +43,8 @@ jobs:
           print("comment:", c.get("username"), "|", c.get("text"))
           top = c.get("parent_id") or cid
           rows = call("GET", top + "/replies", fields="id,text,username,timestamp").get("data", [])
+          print("me:", me, "replies:", len(rows))
+          for r in rows: print("  reply:", r.get("id"), r.get("username"), r.get("timestamp"), "|", (r.get("text") or "")[:80])
           after = c.get("timestamp", "")
           ours = [r for r in rows if (r.get("username") or "").lower() == me and must in (r.get("text") or "").lower()
                   and r.get("timestamp", "") >= after]
