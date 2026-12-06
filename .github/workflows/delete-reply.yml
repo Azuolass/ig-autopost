@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       comment_id:
-        description: "ID of the follower's comment the bot answered wrongly"
+        description: "ID of our wrong reply (or of the comment it answered)"
         required: true
       must_contain:
         description: "Only delete our reply if its text contains this"
@@ -41,6 +41,13 @@ jobs:
           me = call("GET", "me", fields="username")["username"].lower()
           c = call("GET", cid, fields="id,text,username,timestamp,parent_id")
           print("comment:", c.get("username"), "|", c.get("text"))
+          if must in (c.get("text") or "").lower():
+              # the id given is our own reply itself
+              if os.environ["APPLY"].strip() == "yes":
+                  print("delete", cid, "->", call("DELETE", cid))
+              else:
+                  print("dry run: would delete", cid)
+              raise SystemExit(0)
           top = c.get("parent_id") or cid
           rows = call("GET", top + "/replies", fields="id,text,username,timestamp").get("data", [])
           print("me:", me, "replies:", len(rows))
