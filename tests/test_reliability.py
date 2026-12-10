@@ -172,3 +172,15 @@ def test_early_month_day_found_in_previous_month_folder():
     kids = {"nov": [F(id="d1", name="1.12.2026", mime=drive.FOLDER_MIME)]}
     folder, _ = drive.locate_day_folder(lambda i: kids.get(i, []), root, date(2026, 12, 1))
     assert folder and folder.id == "d1"
+
+
+def test_day_split_across_two_month_folders_is_merged():
+    from datetime import date
+    F = drive.DriveFile
+    root = [F(id="nov", name="2026.11", mime=drive.FOLDER_MIME), F(id="dec", name="2026.12", mime=drive.FOLDER_MIME)]
+    kids = {"nov": [F(id="dn", name="11.12.2026", mime=drive.FOLDER_MIME)],
+            "dec": [F(id="dd", name="11.12.2026", mime=drive.FOLDER_MIME)],
+            "dn": [F(id="p1", name="01_A", mime=drive.FOLDER_MIME), F(id="p2", name="02_B", mime=drive.FOLDER_MIME)],
+            "dd": [F(id="p3", name="03_C", mime=drive.FOLDER_MIME)]}
+    _, posts, _ = drive.day_posts(lambda i: kids.get(i, []), root, date(2026, 12, 11))
+    assert {drive.find_post_folder(posts, s).id for s in (1, 2, 3)} == {"p1", "p2", "p3"}

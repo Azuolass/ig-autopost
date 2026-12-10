@@ -68,12 +68,11 @@ def main(argv=None) -> int:
     day = date.fromisoformat(args.start)
     end = date.fromisoformat(args.end)
     while day <= end:
-        folder, warns = drive.locate_day_folder(d.list_children, root, day)
+        folder, posts, warns = drive.day_posts(d.list_children, root, day)
         if not folder:
             summary.append({"day": day.isoformat(), "error": "no day folder"})
             day += timedelta(days=1)
             continue
-        posts = d.list_children(folder.id)
         for slot in (1, 2, 3, 4):
             key = f"{day.isoformat()}#{slot}"
             pf = drive.find_post_folder(posts, slot)

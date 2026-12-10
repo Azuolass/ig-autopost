@@ -132,6 +132,24 @@ def locate_day_folder(list_children, root_children: list[DriveFile], day: date):
     return None, []
 
 
+def day_posts(list_children, root_children: list[DriveFile], day: date):
+    """All post folders for a day. The same day folder can exist both in its own
+    month folder and in the previous month's (posts split between them), so the
+    children of every match are merged. Returns (first folder, children, warnings)."""
+    prev = day.replace(day=1) - timedelta(days=1)
+    first, kids, warns = None, [], []
+    for d in (day, prev):
+        month = find_month_folder(root_children, d)
+        if not month:
+            continue
+        folder, w = find_day_folder(list_children(month.id), day)
+        warns += w
+        if folder:
+            first = first or folder
+            kids += list_children(folder.id)
+    return first, kids, warns
+
+
 def find_day_folder(children: list[DriveFile], day: date) -> tuple[DriveFile | None, list[str]]:
     """Exact 'D.MM.YYYY' match. Variants like '8.10.2026 vol. 2' are reported, not used."""
     exact, variants = None, []
