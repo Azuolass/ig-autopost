@@ -3278,6 +3278,12 @@
    "attempts": 0,
    "action": "tag only",
    "templates": []
+  },
+  "18121671790807899": {
+   "ts": "2026-12-14T01:14:43+0000",
+   "attempts": 0,
+   "action": "unclear sentence",
+   "templates": []
   }
  }
 }
