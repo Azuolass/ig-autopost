@@ -3334,6 +3334,14 @@
    "attempts": 0,
    "action": "unclear sentence",
    "templates": []
+  },
+  "18086183621409373": {
+   "ts": "2026-12-16T16:34:55+0000",
+   "attempts": 1,
+   "action": "template",
+   "templates": [
+    "fandom"
+   ]
   }
  }
 }
