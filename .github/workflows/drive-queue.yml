@@ -1,0 +1,35 @@
+name: Drive carousel queue
+on:
+  schedule:
+    - cron: '21 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: drive-carousel-queue
+jobs:
+  scan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install -q -r requirements.txt
+      - name: Validate and schedule
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          DRIVE_ROOT_FOLDER_ID: ${{ secrets.DRIVE_ROOT_FOLDER_ID }}
+        run: python -m autopost.drive_queue
+      - name: Save only the queue
+        if: always()
+        run: |
+          git diff --quiet -- trigger/queue.json && exit 0
+          git config user.name autopost
+          git config user.email autopost@users.noreply.github.com
+          git add trigger/queue.json
+          git commit -qm "Queue verified Drive carousels"
+          git pull --rebase
+          git push
