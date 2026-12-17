@@ -3345,6 +3345,14 @@
    "attempts": 0,
    "action": "spam",
    "templates": []
+  },
+  "18474588322190240": {
+   "ts": "2026-12-17T17:43:48+0000",
+   "attempts": 1,
+   "action": "emoji",
+   "templates": [
+    "emoji"
+   ]
   }
  }
 }
