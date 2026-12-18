@@ -51,7 +51,7 @@ def main():
                 continue
             try:
                 folder = drive.find_post_folder(folders, slot)
-                if not folder:
+                if not folder or any(x.get("folder_id") == folder.id for x in items):
                     continue
                 files = children(folder.id)
                 if not files or any(not f.modified or datetime.fromisoformat(f.modified.replace("Z","+00:00")) > now - timedelta(minutes=30) for f in files):
@@ -61,6 +61,7 @@ def main():
                 if nums[0] != 1 or len(nums) != len(set(nums)) or any("extra ones dropped" in w for w in assets.warnings):
                     raise ValueError("Check slide numbering or count")
                 validate(day, slot)
+                entry.update(folder_id=folder.id, folder_name=folder.name)
                 items.append(entry)
                 added += 1
                 print("Queued", entry, flush=True)

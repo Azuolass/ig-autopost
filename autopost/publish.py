@@ -92,13 +92,18 @@ def resolve_target(args) -> tuple[date, int] | None:
 def fetch_post(day: date, slot: int):
     d = drive.Drive()
     warnings: list[str] = []
-    day_folder, day_kids, w = drive.day_posts(d.list_children, d.list_children(drive.root_folder_id()), day)
-    warnings += w
-    if not day_folder:
-        raise RuntimeError(f"no day folder '{day.day}.{day.month:02d}.{day.year}' in the Instagram folder")
-    post_folder = drive.find_post_folder(day_kids, slot)
-    if not post_folder:
-        raise RuntimeError(f"no post folder starting with '{slot:02d}_' in {day_folder.name}")
+    queue = music.load_json(ROOT / "trigger" / "queue.json", [])
+    entry = next((x for x in queue if x["date"] == day.isoformat() and x["slot"] == slot), {})
+    if entry.get("folder_id"):
+        post_folder = drive.DriveFile(entry["folder_id"], entry["folder_name"], drive.FOLDER_MIME)
+    else:
+        day_folder, day_kids, w = drive.day_posts(d.list_children, d.list_children(drive.root_folder_id()), day)
+        warnings += w
+        if not day_folder:
+            raise RuntimeError(f"no day folder '{day.day}.{day.month:02d}.{day.year}' in the Instagram folder")
+        post_folder = drive.find_post_folder(day_kids, slot)
+        if not post_folder:
+            raise RuntimeError(f"no post folder starting with '{slot:02d}_' in {day_folder.name}")
     key = post_key(day, slot)
     assets = drive.pick_assets(post_folder, d.list_children(post_folder.id), CONFIG["max_carousel_items"],
                                require_caption=captions.override_for(key) is None)

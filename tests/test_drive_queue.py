@@ -19,3 +19,17 @@ def test_guards():
     assert not reserve([],{"2026-12-17#1":{}},day,1,now)
     assert not reserve([dict(date=str(day),slot=1,skip=True)],{},day,1,now)
     assert reserve([],{},day,1,now.replace(hour=14,minute=45))["at"]=="2026-12-18 15:00"
+
+def test_moved_folder(monkeypatch):
+    from autopost import publish, drive
+    import pytest
+    visited = []
+    class Fake:
+        def list_children(self, fid):
+            visited.append(fid)
+            return []
+    monkeypatch.setattr(drive, 'Drive', Fake)
+    monkeypatch.setattr(publish.music, 'load_json', lambda *_: [dict(date=str(day),slot=1,folder_id='stable',folder_name='01_Test')])
+    with pytest.raises(RuntimeError, match='at least 2'):
+        publish.fetch_post(day, 1)
+    assert visited == ['stable']
