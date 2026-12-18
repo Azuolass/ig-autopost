@@ -914,5 +914,61 @@
     "at": "2026-12-20 17:00",
     "folder_id": "1xTCsOLJ4CpcrKnAuI07DFnKthwoVZEBx",
     "folder_name": "02_Golden_Hour_Driver"
+  },
+  {
+    "date": "2026-12-20",
+    "slot": 3,
+    "at": "2026-12-20 19:00",
+    "folder_id": "1wjOYPG2J9I4FvrLButdFdP5NRVUzpYYI",
+    "folder_name": "03_Athlete_Carousel"
+  },
+  {
+    "date": "2026-12-21",
+    "slot": 1,
+    "at": "2026-12-21 15:00",
+    "folder_id": "17JPn_sGegJrHYRNDLFDgRFHr7ZQYxrFi",
+    "folder_name": "01_Goldline_Racing_Duel"
+  },
+  {
+    "date": "2026-12-21",
+    "slot": 2,
+    "at": "2026-12-21 17:00",
+    "folder_id": "1mOlVrwg7OuctWkuf0oe92knuGjR2Gn5_",
+    "folder_name": "02_Aim_Above_the_Clouds"
+  },
+  {
+    "date": "2026-12-21",
+    "slot": 3,
+    "at": "2026-12-21 19:00",
+    "folder_id": "1POyAIbT41htHqVd_zD5PixU5Pa60TWyf",
+    "folder_name": "03_Athlete_Carousel"
+  },
+  {
+    "date": "2026-12-22",
+    "slot": 1,
+    "at": "2026-12-22 15:00",
+    "folder_id": "1O9-QaJ1tqmjGW5KvYCjECEvVOqVpcmQf",
+    "folder_name": "01_Pressure_Is_a_Privilege_Tennis_Serve"
+  },
+  {
+    "date": "2026-12-22",
+    "slot": 2,
+    "at": "2026-12-22 17:00",
+    "folder_id": "13lvtnvFpV9jtMA28NXpOei8u4NA5IKDa",
+    "folder_name": "02_Me_vs_Me_Classical_Sculptor"
+  },
+  {
+    "date": "2026-12-23",
+    "slot": 1,
+    "at": "2026-12-23 15:00",
+    "folder_id": "1OGkzNDBTWg8GHArkB21s9FXN2E5pEkP0",
+    "folder_name": "01_Invictus_Maneo"
+  },
+  {
+    "date": "2026-12-23",
+    "slot": 2,
+    "at": "2026-12-23 17:00",
+    "folder_id": "12NmVVHMyz_OnM8Ozz1H9xsGN4Z1tglfh",
+    "folder_name": "02_Not_Here_to_Be_Average_Footballer"
   }
 ]
