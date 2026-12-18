@@ -216,3 +216,26 @@ def test_paused_scheduled_run_publishes_nothing(env, monkeypatch):
     assert publish.main(["--cron", "2 17 * * *"]) == 0
     assert publish.main(["--auto"]) == 0
     assert not FakeIG.instances
+
+
+def test_block_cover_once_before_hosting(env, monkeypatch):
+    tmp, hosted, notes = env
+    monkeypatch.setattr(publish, "borders", lambda path: {"viršus":32, "apačia":31})
+    args = ["--date","2026-10-21","--slot","3","--preview-dir",str(tmp)]
+    assert publish.main(args + ["--dry-run"]) == 1
+    assert not notes and not (tmp / "cover_holds.json").exists()
+    assert publish.main(args) == 0
+    assert publish.main(args) == 0
+    assert len(notes) == 1 and "32%" in notes[0]
+    assert not hosted and not FakeIG.instances and not publish.STATE_FILE.exists()
+    assert "2026-10-21#3" in json.loads((tmp / "cover_holds.json").read_text())
+
+
+@pytest.mark.parametrize("margin,blocked", [(8,False),(32,True)])
+def test_flat_bands(tmp_path,margin,blocked):
+    from autopost.cover_guard import borders
+    im = Image.new("RGB",(300,400),(16,16,16))
+    im.paste("white",(0,4*margin,300,400-4*margin))
+    for angle in (0,90):
+        im.rotate(angle,expand=True).save(tmp_path/"cover.jpg")
+        assert bool(borders(tmp_path/"cover.jpg")) == blocked

@@ -26,6 +26,7 @@ import requests
 from . import captions, drive, images, music, schedule
 from .instagram import Instagram, InstagramError
 from .notify import notify
+from .cover_guard import borders
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = json.loads((ROOT / "config.json").read_text())
@@ -183,6 +184,11 @@ def main(argv=None) -> int:
         print(f"{key} already published: {state[key].get('permalink')}")
         return 0
 
+    holds_file = STATE_FILE.with_name("cover_holds.json")
+    holds = music.load_json(holds_file, {})
+    if key in holds and not args.dry_run:
+        print(f"{key} held for cover review")
+        return 0
     try:
         assets, caption, originals = fetch_post(day, slot)
     except Exception as e:
@@ -196,6 +202,24 @@ def main(argv=None) -> int:
 
     work = Path(args.preview_dir) / key.replace("#", "_slot")
     jpgs = convert_all(originals, work, pad_to=None)
+
+    bars = borders(jpgs[0])
+    if bars:
+        detail = ", ".join(f"{side} {percent}%" for side, percent in bars.items())
+        if args.dry_run:
+            print("COVER BLOCKED", key, detail)
+            return 1
+        row = next((x for x in music.load_json(ROOT / "trigger/queue.json", [])
+                    if post_key(date.fromisoformat(x["date"]), x["slot"]) == key), {})
+        link = "https://drive.google.com/drive/folders/" + row["folder_id"] if row.get("folder_id") else ""
+        holds[key] = dict(at=row.get("at"), title=assets.title, file=jpgs[0].name,
+                          borders=bars, folder=link, checked=datetime.now(timezone.utc).isoformat())
+        holds_file.parent.mkdir(parents=True, exist_ok=True)
+        holds_file.write_text(json.dumps(holds, ensure_ascii=False, indent=2) + "\n")
+        notify(f"⛔ Karuselė „{assets.title}“ ({row.get('at') or key}) sulaikyta. "
+               f"Viršelyje {jpgs[0].name} aptiktos juodos juostos ({detail}). "
+               f"Pakeisk viršelį ir po patikros suplanuok iš naujo. {link}")
+        return 0
 
     summary = {
         "post": key,

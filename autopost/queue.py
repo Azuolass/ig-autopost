@@ -32,6 +32,7 @@ def due(items: list[dict], state: dict, now: datetime) -> list[dict]:
 def main() -> int:
     items = music.load_json(QUEUE, [])
     state = music.load_json(publish.STATE_FILE, {})
+    state.update(music.load_json(publish.STATE_FILE.with_name("cover_holds.json"), {}))
     now = datetime.now(TZ)
     for it in due(items, state, now):
         if it["late"] > LATE_LIMIT and not it.get("allow_late"):

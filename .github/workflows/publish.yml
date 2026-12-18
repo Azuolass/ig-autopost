@@ -109,7 +109,8 @@ jobs:
         run: |
           git config user.name autopost
           git config user.email autopost@users.noreply.github.com
-          git add state/published.json 2>/dev/null || true
+          git add state/published.json
+          if [ -f state/cover_holds.json ]; then git add state/cover_holds.json; fi
           git diff --cached --quiet || { git commit -m "published ${{ github.event.schedule || inputs.date || 'trigger' }}"; git pull --rebase -q; git push; }
 
       - name: Upload preview
