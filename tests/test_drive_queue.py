@@ -33,3 +33,37 @@ def test_moved_folder(monkeypatch):
     with pytest.raises(RuntimeError, match='at least 2'):
         publish.fetch_post(day, 1)
     assert visited == ['stable']
+
+
+def test_scan_numbering(monkeypatch, tmp_path):
+    import json
+    from autopost import drive_queue as dq, drive
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz):
+            return cls(2026, 12, 19, 13, tzinfo=tz)
+
+    folder = drive.DriveFile("post", "03_Athlete_Carousel", drive.FOLDER_MIME)
+    files = []
+    queue = tmp_path / "queue.json"
+    state = tmp_path / "published.json"
+    state.write_text("{}")
+    monkeypatch.setattr(dq, "datetime", Clock)
+    monkeypatch.setattr(dq, "QUEUE", queue)
+    monkeypatch.setattr(dq.publish, "STATE_FILE", state)
+    monkeypatch.setattr(drive, "Drive", lambda: type("Fake", (), {"list_children": lambda self, fid: files})())
+    monkeypatch.setattr(drive, "root_folder_id", lambda: "root")
+    monkeypatch.setattr(drive, "day_posts", lambda _, root, d: (None, [folder] if d == date(2026,12,19) else [], []))
+    monkeypatch.setattr(dq, "validate", lambda d, slot: None)
+    for numbers, valid in [([6,0,1,3,4,5], True), ([2,1], True), ([0,0,1], False), ([2,3], False)]:
+        queue.write_text("[]")
+        files[:] = [drive.DriveFile(str(i), f"{n:02}_photo.jpg", "image/jpeg", "2026-12-18T18:00:00Z")
+                    for i,n in enumerate(numbers)]
+        assert dq.main() == int(not valid)
+        rows = json.loads(queue.read_text())
+        assert len(rows) == int(valid)
+        if valid:
+            assert rows[0]["at"] == "2026-12-19 19:00"
+            assert dq.main() == 0
+            assert json.loads(queue.read_text()) == rows

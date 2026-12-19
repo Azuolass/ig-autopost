@@ -58,7 +58,7 @@ def main():
                     continue
                 assets = drive.pick_assets(folder, files, publish.CONFIG["max_carousel_items"], False)
                 nums = [drive.leading_number(f.name) for f in assets.images]
-                if nums[0] != 1 or len(nums) != len(set(nums)) or any("extra ones dropped" in w for w in assets.warnings):
+                if nums[0] not in (0, 1) or len(nums) != len(set(nums)) or any("extra ones dropped" in w for w in assets.warnings):
                     raise ValueError("Check slide numbering or count")
                 validate(day, slot)
                 entry.update(folder_id=folder.id, folder_name=folder.name)
