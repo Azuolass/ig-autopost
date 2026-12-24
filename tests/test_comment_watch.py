@@ -90,3 +90,28 @@ def test_owner_reply_style():
     assert answer('???') is None
     assert answer('🔥🔥') in data['emoji_only']['replies']
     assert all(x not in json.dumps(data['templates'],ensure_ascii=False) for x in ('🤔','🤫'))
+
+def test_carousel_first_and_archive_rotation(tmp_path):
+    now = datetime.now(timezone.utc)
+    (tmp_path/'published.json').write_text(json.dumps({'old':{'media_id':'archive','images':9}}))
+    class API:
+        user_id='me'
+        def edge(self,*args,**kwargs):
+            return [{'id':str(i),'comments_count':1,'media_type':'VIDEO'} for i in range(12)]+[
+                {'id':'new','comments_count':2,'media_type':'CAROUSEL_ALBUM'}]
+    state={'scans':{'new':dict(at=now.isoformat(),count=1,unanswered=0,excluded=0)}}
+    posts=w.select(API(),state,c.CONFIG['comments'],now,tmp_path/'likes.json')
+    assert posts[0]['id']=='new'
+    assert posts[1]['id']=='archive'
+    assert len(posts)==6
+    w.audit(state,now)
+    assert state['audit']['carousels']['tracked']==2
+
+def test_count_carousel_replies(comment_env):
+    ig,_=comment_env
+    c.STATE_FILE.with_name('published.json').write_text(json.dumps({'one':{'media_id':'post','images':3}}))
+    c.main([])
+    assert c.load_state()['audit']['carousels']['sent_this_run']==1
+    c.main([])
+    assert c.load_state()['audit']['carousels']['sent_this_run']==0
+    assert len(ig.sent)==1

@@ -227,6 +227,7 @@ def main(argv=None) -> int:
     alerts: list[str] = []
     replied = 0
 
+    state["carousel_sent"] = 0
     remaining = 6
     for m in media:
         scan = {"at": now.isoformat(), "count": m.get("comments_count"), "unanswered": 0, "excluded": 0}
@@ -337,6 +338,8 @@ def main(argv=None) -> int:
                         budget -= 1  # failures also consume this run's request budget
                         record["attempts"] = attempts + 1
                         ig._call("POST", f"{cid}/replies", message=message)
+                        if m["id"] in state["carousel_ids"]:
+                            state["carousel_sent"] += 1
                         replied += 1
                         sent = True
                         time.sleep(cfg.get("seconds_between_replies", 4))
@@ -357,6 +360,8 @@ def main(argv=None) -> int:
                     scan["excluded"] += 1
                 else:
                     scan["unanswered"] += 1
+                    if not reply and reason in watch.REVIEW:
+                        scan["review"] = scan.get("review", 0) + 1
                     if reply and record.get("attempts", 0) < 3:
                         scan["retry"] = True
             if alert and (action != reason or reply):

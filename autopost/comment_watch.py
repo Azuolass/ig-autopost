@@ -11,7 +11,7 @@ SKIP = {"spam", "debate", "empty", "friend tag", "tag only"}
 
 def select(ig, state, cfg, now, likes_path):
     count = cfg['watch_posts']
-    posts = list(ig.edge(f"{ig.user_id}/media", fields="id,permalink,timestamp,comments_count",
+    posts = list(ig.edge(f"{ig.user_id}/media", fields="id,permalink,timestamp,comments_count,media_type",
                          limit=50, max_items=count))
     recent = {m['id']: m for m in posts}
     popular = set()
@@ -30,6 +30,18 @@ def select(ig, state, cfg, now, likes_path):
     pool = dict(recent)
     for mid in sorted(popular.union(state.get('extra', []))):
         pool.setdefault(mid, {'id': mid})
+    # Keep carousels in rotation even after reels push them out of /media.
+    published = likes_path.with_name("published.json")
+    if published.exists():
+        for info in json.loads(published.read_text()).values():
+            if not info.get("media_id") or int(info.get("images") or 0) < 2:
+                continue
+            mid = str(info["media_id"])
+            item = pool.setdefault(mid, {"id": mid})
+            item.setdefault("permalink", info.get("permalink", ""))
+            item["media_type"] = "CAROUSEL_ALBUM"
+    albums = {mid for mid, m in pool.items() if m.get("media_type") == "CAROUSEL_ALBUM"}
+    state["carousel_ids"] = sorted(albums)
     scans = state.setdefault('scans', {})
     for mid in list(scans):
         if mid not in pool:
@@ -42,10 +54,22 @@ def select(ig, state, cfg, now, likes_path):
             continue
         changed = m.get('comments_count') != prev.get('count')
         age = now - datetime.fromisoformat(prev['at']) if prev else timedelta.max
-        priority = mid in popular or mid in recent
-        if changed or age >= timedelta(minutes=45 if priority else 360) or prev.get('retry'):
-            due.append((not (changed or prev.get('retry')), prev.get('at',''), mid not in recent, mid))
-    selected = [pool[mid] for *_, mid in sorted(due)[:cfg['batch_posts']]]
+        album = mid in albums
+        interval = 20 if album and mid in recent else 45 if mid in recent or mid in popular else 360
+        if changed or age >= timedelta(minutes=interval) or prev.get('retry'):
+            urgent = changed or prev.get('retry', False)
+            rank = 0 if urgent and album else 1 if album else 2 if urgent else 3
+            due.append((rank, prev.get('at',''), mid not in recent, mid))
+    due.sort()
+    size = cfg['batch_posts']
+    # Preserve a rotating slot for old albums and one for other media.
+    reserved = []
+    for group in (albums, pool.keys()-albums):
+        candidates = [row for row in due if row[-1] in group]
+        if candidates and len(reserved) < size-1:
+            reserved.append(min(candidates, key=lambda row: (row[1],row[0],row[2],row[3])))
+    chosen = [row for row in due if row not in reserved][:size-len(reserved)] + reserved
+    selected = [pool[row[-1]] for row in sorted(chosen)]
     state['coverage'] = dict(latest=len(recent), older_popular=len(popular-set(recent)),
                              tracked=len(pool), queued=len(due)-len(selected))
     return selected
@@ -58,6 +82,15 @@ def audit(state, now):
                    unverified=state['coverage']['tracked']-len(fresh),
                    unanswered=sum(x['unanswered'] for x in fresh),
                    excluded=sum(x['excluded'] for x in fresh))
+    ids = state.get('carousel_ids', [])
+    verified = [state['scans'][mid] for mid in ids if mid in state['scans']
+                and not state['scans'][mid].get("error")
+                and now-datetime.fromisoformat(state['scans'][mid]['at']) < timedelta(days=1)]
+    summary['carousels'] = dict(tracked=len(ids), scanned_24h=len(verified),
+        unverified=len(ids)-len(verified), unanswered=sum(x['unanswered'] for x in verified),
+        review=sum(x.get('review',0) for x in verified),
+        pending=sum(bool(state['scans'].get(mid,{}).get('retry')) for mid in ids),
+        sent_this_run=state.get('carousel_sent',0))
     state['audit'] = summary
     days = state.setdefault('daily', {})
     days[now.astimezone(VILNIUS).date().isoformat()] = summary
