@@ -76,3 +76,17 @@ def test_do_not_send_when_thread_is_unreadable(comment_env):
     c.main([])
     assert not ig.sent
     assert c.load_state()['audit']['unverified']==1
+
+def test_owner_reply_style():
+    data=json.loads(c.TEMPLATES_FILE.read_text())
+    matcher=c.Matcher(data)
+    def answer(text):
+        return c.decide(text,matcher,random.Random(1))[0]
+    assert set(data['emoji_only']['replies']) == set('🫡🧨🚀🔥🙌🖤💯👏')
+    assert answer('how much is shipping?') == 'which country are you ordering from?'
+    assert answer('do you ship to Canada?') == 'which country are you ordering from?'
+    assert answer('Messi vs Ronaldo?') is None
+    assert answer('Ronaldo 🔥') == '🐐'
+    assert answer('???') is None
+    assert answer('🔥🔥') in data['emoji_only']['replies']
+    assert all(x not in json.dumps(data['templates'],ensure_ascii=False) for x in ('🤔','🤫'))

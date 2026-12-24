@@ -124,7 +124,7 @@
         "price",
         "worldwide"
       ],
-      "reply": "dm us your country and the canvas size so we can check shipping costs for you."
+      "reply": "which country are you ordering from?"
     },
     {
       "id": "canvas_or_poster",

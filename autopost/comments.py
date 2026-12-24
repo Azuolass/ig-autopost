@@ -131,7 +131,7 @@ def decide(text: str, matcher: Matcher, rng: random.Random) -> tuple[str | None,
         return None, [], True, "unanswered question"
     if matcher.is_emoji_only(text):
         return rng.choice(matcher.emoji_replies), ["emoji"], False, "emoji"
-    if re.search(r"\w\s*(>|<)\s*\w|\bvs\.?\b|better than|\bover\b.*\?", text, re.I) and "?" not in text:
+    if re.search(r"\w\s*(>|<)\s*\w|\bvs\.?\b|better than|\bover\b.*\?", text, re.I):
         return None, [], False, "debate"  # fans arguing who is better: stay out
     hits = matcher.templates_for(text)
     # "DM us your order number" only for a real request. A friendly or unclear
@@ -142,14 +142,11 @@ def decide(text: str, matcher: Matcher, rng: random.Random) -> tuple[str | None,
     if matcher.is_criticism(text):
         return None, [], True, "criticism"
     if hits:
-        message = combine(hits)
-        if any(t["id"] == "worldwide" for t in hits):
-            if any(t["id"] == "usa" for t in hits):
-                message = combine([t for t in hits if t["id"] != "worldwide"])
-            elif re.search(r"\b(?:to|in)\s+(?!me\b|my\b|us here\b)[a-z]{2,}", text, re.I):
-                message = message.replace("which country are you ordering from?",
-                                          "dm us your destination and the piece you want so we can check delivery options.")
-        return message, [t["id"] for t in hits], any(t.get("alert") for t in hits), "template"
+        # Only use approved copy, including for expanded shipping triggers.
+        parts = hits
+        if any(t["id"] == "usa" for t in hits):
+            parts = [t for t in hits if t["id"] != "worldwide"]
+        return combine(parts), [t["id"] for t in hits], any(t.get("alert") for t in hits), "template"
     if matcher.is_agreement(text):
         return rng.choice(matcher.agreement_replies), ["agreement"], False, "agreement"
     if matcher.is_praise(text):
