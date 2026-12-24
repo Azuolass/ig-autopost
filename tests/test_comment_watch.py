@@ -1,0 +1,78 @@
+import json
+import random
+from datetime import datetime, timedelta, timezone
+from autopost import comments as c, comment_watch as w
+from tests.test_reliability import comment_env
+
+def test_watch_rotates(tmp_path):
+    now = datetime.now(timezone.utc)
+    popular = tmp_path / 'likes.json'
+    popular.write_text(json.dumps({'notified':{'viral':{'likes':730}}}))
+    class API:
+        user_id = 'me'
+        def edge(self, path, max_items=None, **kw):
+            return [{'id':str(i),'comments_count':int(i==149),'timestamp':now.isoformat()} for i in range(max_items or 160)]
+    state = {}
+    seen = set()
+    for i in range(3):
+        at = now+timedelta(minutes=i*5)
+        for m in w.select(API(),state,c.CONFIG['comments'],at,popular):
+            seen.add(m['id'])
+            state['scans'][m['id']] = dict(at=at.isoformat(),count=m.get('comments_count'),unanswered=1,excluded=0)
+        w.audit(state,at)
+    assert {'149','159','viral'} <= seen
+    assert state['audit']['unanswered']==12
+    assert state['audit']['unverified']==0
+
+def test_reopen_old_skips(comment_env):
+    ig,_ = comment_env
+    call = ig._call
+    def old(method,path,**kw):
+        page=call(method,path,**kw)
+        if path=='post/comments' and kw.get('after'):
+            page['data'][0]['timestamp']=(datetime.now(timezone.utc)-timedelta(days=14)).isoformat()
+        return page
+    ig._call=old
+    s=c.load_state()
+    s['seen']['target']={'action':'too old','ts':datetime.now(timezone.utc).isoformat()}
+    c.save_state(s)
+    c.main([])
+    c.main([])
+    assert ig.sent==['target/replies']
+
+def test_manual_answer(comment_env):
+    ig,_=comment_env
+    ig.existing_reply=True
+    c.main([])
+    assert not ig.sent
+    assert c.load_state()['seen']['target']['action']=='already answered'
+
+def test_no_reply_after_window(comment_env):
+    ig,_=comment_env
+    call=ig._call
+    def old(method,path,**kw):
+        page=call(method,path,**kw)
+        if path=='post/comments' and kw.get('after'):
+            page['data'][0]['timestamp']=(datetime.now(timezone.utc)-timedelta(days=31)).isoformat()
+        return page
+    ig._call=old
+    c.main([])
+    assert not ig.sent
+
+def test_products():
+    matcher=c.Matcher(json.loads(c.TEMPLATES_FILE.read_text()))
+    for query,template in [('what are the dimensions?', 'sizes'), ('how much is shipping?', 'shipping_fee'),
+                           ('what is this made of?', 'canvas_or_poster'), ('how expensive is this?', 'price')]:
+        assert template in c.decide(query,matcher,random.Random())[1]
+
+def test_do_not_send_when_thread_is_unreadable(comment_env):
+    ig,_=comment_env
+    call=ig._call
+    def unreadable(method,path,**kw):
+        if method=='GET' and path=='target/replies':
+            raise c.InstagramError('unavailable')
+        return call(method,path,**kw)
+    ig._call=unreadable
+    c.main([])
+    assert not ig.sent
+    assert c.load_state()['audit']['unverified']==1

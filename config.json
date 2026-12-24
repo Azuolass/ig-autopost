@@ -17,8 +17,9 @@
   "likes_watch_days": 30,
   "comments": {
     "enabled": true,
-    "watch_posts": 15,
-    "max_comment_age_days": 7,
+    "watch_posts": 150,
+    "batch_posts": 6,
+    "max_comment_age_days": 30,
     "max_replies_per_run": 20,
     "seconds_between_replies": 4
   },

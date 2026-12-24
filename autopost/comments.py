@@ -11,7 +11,7 @@ for comments not handled yet:
   * customer-issue templates (damaged, order status, returns...) and questions
     nothing matched are also sent to Discord for a person to follow up.
 
-The first run only records existing comments, so old comments get no replies.
+Recheck eligible historical comments within the configured window.
 
     python -m autopost.comments            # live
     python -m autopost.comments --dry-run  # print what it would reply, change nothing
@@ -29,6 +29,7 @@ from pathlib import Path
 
 from .instagram import Instagram, InstagramError
 from .notify import notify
+from . import comment_watch as watch
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = json.loads((ROOT / "config.json").read_text())
@@ -126,6 +127,8 @@ def decide(text: str, matcher: Matcher, rng: random.Random) -> tuple[str | None,
     text = MENTION.sub(" ", text).strip()
     if not text:
         return None, [], False, "tag only" if had_mention else "empty"
+    if re.fullmatch(r"[?!., …]+", text):
+        return None, [], True, "unanswered question"
     if matcher.is_emoji_only(text):
         return rng.choice(matcher.emoji_replies), ["emoji"], False, "emoji"
     if re.search(r"\w\s*(>|<)\s*\w|\bvs\.?\b|better than|\bover\b.*\?", text, re.I) and "?" not in text:
@@ -139,7 +142,14 @@ def decide(text: str, matcher: Matcher, rng: random.Random) -> tuple[str | None,
     if matcher.is_criticism(text):
         return None, [], True, "criticism"
     if hits:
-        return combine(hits), [t["id"] for t in hits], any(t.get("alert") for t in hits), "template"
+        message = combine(hits)
+        if any(t["id"] == "worldwide" for t in hits):
+            if any(t["id"] == "usa" for t in hits):
+                message = combine([t for t in hits if t["id"] != "worldwide"])
+            elif re.search(r"\b(?:to|in)\s+(?!me\b|my\b|us here\b)[a-z]{2,}", text, re.I):
+                message = message.replace("which country are you ordering from?",
+                                          "dm us your destination and the piece you want so we can check delivery options.")
+        return message, [t["id"] for t in hits], any(t.get("alert") for t in hits), "template"
     if matcher.is_agreement(text):
         return rng.choice(matcher.agreement_replies), ["agreement"], False, "agreement"
     if matcher.is_praise(text):
@@ -209,11 +219,10 @@ def main(argv=None) -> int:
 
     now = datetime.now(timezone.utc)
     max_age = timedelta(days=cfg.get("max_comment_age_days", 7))
-    watch_posts = max(1, int(cfg.get("watch_posts", 15)))
-    media = list(ig.edge(f"{ig.user_id}/media", fields="id,caption,permalink,timestamp,comments_count",
-                         limit=min(watch_posts, 50), max_items=watch_posts))
-
+    if my_name != "successhunters.prints":
+        raise RuntimeError("Unexpected Instagram account")
     state = load_state()
+    media = watch.select(ig, state, cfg, now, STATE_FILE.with_name("likes.json"))
     # a dry run shows decisions for existing comments too, and saves nothing
     first_run = not state.get("initialized") and not args.dry_run
     rng = random.Random()
@@ -221,7 +230,10 @@ def main(argv=None) -> int:
     alerts: list[str] = []
     replied = 0
 
+    remaining = 6
     for m in media:
+        scan = {"at": now.isoformat(), "count": m.get("comments_count"), "unanswered": 0, "excluded": 0}
+        state["scans"][m["id"]] = scan
         try:
             try:
                 comments = list(ig.edge(
@@ -237,6 +249,7 @@ def main(argv=None) -> int:
             for c in comments:
                 c["username"] = c.get("username") or (c.get("from") or {}).get("username")
         except InstagramError as e:
+            scan["error"] = True
             out(f"cannot read comments of {m['id']}: {e}")
             alerts.append(f"• Nepavyko perskaityti komentarų: {e}")
             continue
@@ -246,33 +259,64 @@ def main(argv=None) -> int:
             cid = c["id"]
             previous = state["seen"].get(cid, {})
             failed = previous.get("action", "").startswith("reply failed:")
-            if previous and not failed:
+            action = previous.get("action", "")
+            user = (c.get("username") or "").lower()
+            ts = c.get("timestamp")
+            if user == my_name or str((c.get("from") or {}).get("id")) == ig.user_id:
+                continue
+            if not ts:
+                scan["error"] = True
+                continue
+            if now - datetime.fromisoformat(ts) > max_age:
+                continue
+            if action in watch.SKIP:
+                scan["excluded"] += 1
+                continue
+            if previous and not failed and action not in watch.REOPEN | watch.REVIEW:
+                continue
+            if not user:
+                scan["unanswered"] += 1
                 continue
             attempts = previous.get("attempts", 0)
             if failed and (attempts >= 3 or previous.get("retry_after", "") > now.isoformat()):
+                scan["unanswered"] += 1
+                scan["retry"] = scan.get("retry", False) or attempts < 3
                 continue
             record = {"ts": c.get("timestamp", now.isoformat()), "attempts": attempts}
             state["seen"][cid] = record
-            user = (c.get("username") or "").lower()
-            if (c.get("from") or {}).get("id") == ig.user_id:
-                user = my_name
             text = c.get("text") or ""
-            if first_run or user == my_name:
-                record["action"] = "baseline" if first_run else "own"
+            if first_run:
+                record["action"] = "baseline"
+                scan["retry"] = True
                 continue
-            ts = c.get("timestamp")
-            if ts and now - datetime.strptime(ts, "%Y-%m-%dT%H:%M:%S%z") > max_age:
-                record["action"] = "too old"
-                if args.dry_run:
-                    out(f"  (too old) @{c.get('username')}: {text[:80]}")
+            replies = list((c.get("replies") or {}).get("data", []))
+            if any((r.get("username") or (r.get("from") or {}).get("username") or "").lower() == my_name
+                   or str((r.get("from") or {}).get("id")) == ig.user_id for r in replies):
+                record["action"] = "already answered"
                 continue
-            replies = (c.get("replies") or {}).get("data", [])
-            # On retries, re-read every reply to catch a previous response whose
-            # delivery succeeded even though the API returned an error.
-            if failed or (c.get("replies") or {}).get("paging", {}).get("next"):
+            # Verify the full live thread immediately before any write.
+            reply, ids, alert, reason = decide(text, matcher, rng)
+            if reason == "emoji" and (action in watch.REOPEN or now - datetime.fromisoformat(ts) > timedelta(days=1)) and not (
+                matcher.is_emoji_only(text) or matcher.is_praise(text)
+            ):
+                reply, ids, reason = None, [], "no match"
+            if reply and remaining <= 0:
+                if previous:
+                    state["seen"][cid] = previous
+                else:
+                    del state["seen"][cid]
+                scan["error"] = True
+                scan["retry"] = True
+                continue
+            if reply or failed or (c.get("replies") or {}).get("paging", {}).get("next"):
+                if reply:
+                    remaining -= 1
                 try:
-                    replies = list(ig.edge(f"{cid}/replies", fields="id,username", limit=50))
+                    replies += list(ig.edge(f"{cid}/replies", fields="id,username", limit=50))
+                    if any(not (r.get("username") or (r.get("from") or {}).get("username")) for r in replies):
+                        raise InstagramError("unidentified reply author")
                 except InstagramError as e:
+                    scan["error"] = True
                     state["seen"][cid] = previous if failed else {
                         **record, "action": f"reply failed: cannot verify replies: {e}"}
                     continue
@@ -282,7 +326,6 @@ def main(argv=None) -> int:
                 record["action"] = "already answered"
                 continue
 
-            reply, ids, alert, reason = decide(text, matcher, rng)
             record.update({"action": reason, "templates": ids})
             sent = False
             if reply and budget > 0:
@@ -312,12 +355,20 @@ def main(argv=None) -> int:
                     del state["seen"][cid]  # try again next run
             elif args.dry_run:
                 out(f"\n[{reason}] @{c.get('username')}: {text}\n--> (no reply)")
-            if alert:
+            if not sent:
+                if reason in watch.SKIP:
+                    scan["excluded"] += 1
+                else:
+                    scan["unanswered"] += 1
+                    if reply and record.get("attempts", 0) < 3:
+                        scan["retry"] = True
+            if alert and (action != reason or reply):
                 what = ("atsakyta šablonu, bet reikia žmogaus DM'e" if sent else
                         "atsakyti nepavyko; bus pakartota" if reply and record["attempts"] < 3 else
                         "atsakyti nepavyko po 3 bandymų; reikia žmogaus" if reply else "neatsakytas klausimas")
                 alerts.append(f"• @{c.get('username')}: „{text[:200]}\"\n  ({what}) {m.get('permalink', '')}")
 
+    watch.audit(state, now)
     if first_run:
         state["initialized"] = True
         out(f"first run: recorded {len(state['seen'])} existing comments, no replies sent")

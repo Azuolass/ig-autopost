@@ -114,12 +114,26 @@
       "reply": "yes. black, white or wood frames. link in bio 👀"
     },
     {
+      "id": "shipping_fee",
+      "triggers": [
+        "\\b(shipping|delivery|postage) (fee|cost|charge|price|rate)s?\\b",
+        "\\bfree (shipping|delivery)\\b",
+        "how much (is |for )?(shipping|delivery)"
+      ],
+      "excludes": [
+        "price",
+        "worldwide"
+      ],
+      "reply": "dm us your country and the canvas size so we can check shipping costs for you."
+    },
+    {
       "id": "canvas_or_poster",
       "triggers": [
         "canvas",
         "poster",
         "material",
-        "\\bpaper\\b"
+        "\\bpaper\\b",
+        "\\b(canvases|canvass|canva print|printed on|what is this made of|print options|what finish)\\b"
       ],
       "reply": "thin canvas, thick canvas, framed or poster. link in bio 👀"
     },
@@ -130,7 +144,8 @@
         "dimensions?",
         "how big",
         "measurements?",
-        "\\bwhat size"
+        "\\bwhat size",
+        "\\b(dimensions|measurements|how big|how large|how wide|how tall)\\b"
       ],
       "reply": "from 18x12\" up to 60x40\", depending on the artwork. link in bio 👀"
     },
@@ -144,7 +159,9 @@
         "\\bprecio",
         "\\bpreis",
         "\\bprix\\b",
-        "\\bkaina"
+        "\\bkaina",
+        "\\b(rate card|price list|what do these go for|what does this run|how expensive|how many dollars|how many euros)\\b",
+        "\\b(hm)\\s*\\?$"
       ],
       "reply": "depends on the size and finish. current prices are in the link in bio."
     },
@@ -167,7 +184,8 @@
         "delivery time",
         "shipping time",
         "when (will|would|does) .*(arrive|ship|come)",
-        "how (fast|quick)"
+        "how (fast|quick)",
+        "\\b(eta|turnaround|when will (it|this) arrive|how soon|delivery estimate|delivery times?)\\b"
       ],
       "reply": "every piece is made to order, so it depends on your location. you get tracking once it ships."
     },
@@ -182,7 +200,9 @@
         "\\bship\\b",
         "do you (ship|deliver)",
         "\\bdeliver(y)?\\??$",
-        "ship(ping)? (here|outside|abroad)"
+        "ship(ping)? (here|outside|abroad)",
+        "\\b(ships to|send to|shipped to|delivered to|postage)\\b",
+        "^shipping\\s*\\??$"
       ],
       "reply": "which country are you ordering from?"
     },
