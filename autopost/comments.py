@@ -251,7 +251,7 @@ def main(argv=None) -> int:
     state["carousel_sent"] = 0
     remaining = 6
     for m in media:
-        scan = {"at": now.isoformat(), "count": m.get("comments_count"), "unanswered": 0, "excluded": 0}
+        scan = {"verified_v2": True, "at": now.isoformat(), "count": m.get("comments_count"), "unanswered": 0, "excluded": 0}
         state["scans"][m["id"]] = scan
         try:
             try:
@@ -269,9 +269,18 @@ def main(argv=None) -> int:
                 c["username"] = c.get("username") or (c.get("from") or {}).get("username")
         except InstagramError as e:
             scan["error"] = True
+            if (e.code, e.subcode) == (100, 33) and m["id"] in state["carousel_ids"]:
+                # An unavailable album is never recorded as checked or deleted.
+                unavailable = state["unavailable_albums"]
+                old = unavailable.get(m["id"])
+                unavailable[m["id"]] = dict(code=100, subcode=33, checked=now.isoformat(),
+                                            retry_at=(now+timedelta(days=1)).isoformat())
+                if old:
+                    continue
             out(f"cannot read comments of {m['id']}: {e}")
             alerts.append(f"• Nepavyko perskaityti komentarų: {e}")
             continue
+        state["unavailable_albums"].pop(m["id"], None)
         out(f"post {m.get('timestamp', '')[:10]} {m.get('permalink', '')}: "
               f"{len(comments)} comments readable, comments_count={m.get('comments_count')}")
         for c in comments:
@@ -363,6 +372,7 @@ def main(argv=None) -> int:
                         ig._call("POST", f"{cid}/replies", message=message)
                         if m["id"] in state["carousel_ids"]:
                             state["carousel_sent"] += 1
+                        scan.setdefault("sent_by_type", {})[reason] = scan.get("sent_by_type", {}).get(reason, 0) + 1
                         replied += 1
                         sent = True
                         time.sleep(cfg.get("seconds_between_replies", 4))

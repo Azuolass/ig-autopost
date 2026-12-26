@@ -47,8 +47,23 @@ def select(ig, state, cfg, now, likes_path):
         if mid not in pool:
             del scans[mid]
     due = []
+    # Revisit the verified matches and incomplete author lookups once after migration.
+    revisit = {"17946327117385513", "18035192573681897", "18136534753806587",
+               "18133900027650527", "18196159804410632", "18221787514357772"}
+    retry_index = {"18080434808453953", "18085958408410793", "18124188403903331",
+                   "18503370958097784", "18632089015045802"}
+    unavailable = state.setdefault("unavailable_albums", {})
+    for mid in list(unavailable):
+        if mid in recent or mid not in albums:
+            del unavailable[mid]
     for mid, m in pool.items():
         prev = scans.get(mid, {})
+        if mid in unavailable:
+            if now < datetime.fromisoformat(unavailable[mid]['retry_at']):
+                continue
+        if mid in revisit | retry_index and not prev.get("verified_v2"):
+            due.append((-2 if mid in revisit else -1, "", False, mid))
+            continue
         if m.get('comments_count') == 0:
             scans[mid] = {'at': now.isoformat(), 'count': 0, 'unanswered': 0, 'excluded': 0}
             continue
@@ -68,7 +83,8 @@ def select(ig, state, cfg, now, likes_path):
         candidates = [row for row in due if row[-1] in group]
         if candidates and len(reserved) < size-1:
             reserved.append(min(candidates, key=lambda row: (row[1],row[0],row[2],row[3])))
-    chosen = [row for row in due if row not in reserved][:size-len(reserved)] + reserved
+    chosen = (due[:size] if due and due[0][0] < 0 else
+              [row for row in due if row not in reserved][:size-len(reserved)] + reserved)
     selected = [pool[row[-1]] for row in sorted(chosen)]
     state['coverage'] = dict(latest=len(recent), older_popular=len(popular-set(recent)),
                              tracked=len(pool), queued=len(due)-len(selected))
@@ -87,6 +103,7 @@ def audit(state, now):
                 and not state['scans'][mid].get("error")
                 and now-datetime.fromisoformat(state['scans'][mid]['at']) < timedelta(days=1)]
     summary['carousels'] = dict(tracked=len(ids), scanned_24h=len(verified),
+        inaccessible=len(state.get("unavailable_albums", {})),
         unverified=len(ids)-len(verified), unanswered=sum(x['unanswered'] for x in verified),
         review=sum(x.get('review',0) for x in verified),
         pending=sum(bool(state['scans'].get(mid,{}).get('retry')) for mid in ids),

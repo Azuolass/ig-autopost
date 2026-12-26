@@ -115,3 +115,25 @@ def test_count_carousel_replies(comment_env):
     c.main([])
     assert c.load_state()['audit']['carousels']['sent_this_run']==0
     assert len(ig.sent)==1
+
+def test_clear_requests_only():
+    m=c.Matcher(json.loads(c.TEMPLATES_FILE.read_text()))
+    for t in ['Como comprar?', 'Como compro ?', '¿Cómo puedo comprar?']:
+        assert c.decide(t,m,random.Random(1))[0]=='link in bio 👀'
+    assert c.decide("This post did not miss",m,random.Random(1))[3]=='praise'
+    for t in ["How’s your dad?", "Real motion?", "I believe this pic is ai", "Como comprar? fake"]:
+        assert not c.decide(t,m,random.Random(1))[0]
+
+def test_hidden_name_owner_id_blocks_reply(comment_env):
+    ig,_=comment_env
+    call=ig._call
+    def hidden(method,path,**kw):
+        if method=='GET' and path=='target/replies':
+            return {'data':[{'id':'nested'}]}
+        if path=='nested':
+            return {'id':'nested','from':{'id':'me'}}
+        return call(method,path,**kw)
+    ig._call=hidden
+    c.main([])
+    assert not ig.sent
+    assert c.load_state()['seen']['target']['action']=='already answered'
