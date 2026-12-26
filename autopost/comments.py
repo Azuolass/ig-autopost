@@ -251,7 +251,7 @@ def main(argv=None) -> int:
     state["carousel_sent"] = 0
     remaining = 6
     for m in media:
-        scan = {"verified_v2": True, "at": now.isoformat(), "count": m.get("comments_count"), "unanswered": 0, "excluded": 0}
+        scan = {"at": now.isoformat(), "count": m.get("comments_count"), "unanswered": 0, "excluded": 0}
         state["scans"][m["id"]] = scan
         try:
             try:

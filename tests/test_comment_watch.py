@@ -137,3 +137,41 @@ def test_hidden_name_owner_id_blocks_reply(comment_env):
     c.main([])
     assert not ig.sent
     assert c.load_state()['seen']['target']['action']=='already answered'
+
+def test_unavailable_album_rechecked_without_duplicating(comment_env):
+    ig,_=comment_env
+    c.STATE_FILE.with_name("published.json").write_text(json.dumps({"one":{"media_id":"post","images":9}}))
+    original=ig._call
+    def missing(method,path,**kw):
+        if path=="post/comments":
+            raise c.InstagramError("unavailable",100,33)
+        return original(method,path,**kw)
+    ig._call=missing
+    c.main([])
+    assert c.load_state()['audit']['carousels']['inaccessible']==1
+    assert not ig.sent
+    ig._call=original
+    s=c.load_state()
+    s['scans']['post']['retry']=True
+    c.save_state(s)
+    c.main([])
+    assert c.load_state()['audit']['carousels']['inaccessible']==0
+    assert ig.sent==['target/replies']
+
+def test_archived_album_backoff(comment_env):
+    ig,_=comment_env
+    c.STATE_FILE.with_name("published.json").write_text(json.dumps({"one":{"media_id":"gone","images":9}}))
+    original=ig._call
+    def missing(method,path,**kw):
+        if path=="gone/comments":
+            raise c.InstagramError("unavailable",100,33)
+        return original(method,path,**kw)
+    ig._call=missing
+    c.main([])
+    assert 'gone' in c.load_state()['unavailable_albums']
+    s=c.load_state()
+    now=datetime.now(timezone.utc)
+    selected=w.select(ig,s,c.CONFIG["comments"],now+timedelta(hours=7),c.STATE_FILE.with_name('likes.json'))
+    assert 'gone' not in [m['id'] for m in selected]
+    selected=w.select(ig,s,c.CONFIG["comments"],now+timedelta(hours=25),c.STATE_FILE.with_name('likes.json'))
+    assert 'gone' in [m['id'] for m in selected]
