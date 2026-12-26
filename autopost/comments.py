@@ -195,6 +195,27 @@ def out(line: str = "") -> None:
     REPORT.append(line)
 
 
+def ours(rows, ig):
+    return any((r.get("username") or (r.get("from") or {}).get("username") or "").lower() == "successhunters.prints"
+               or str((r.get("from") or {}).get("id")) == ig.user_id for r in rows)
+
+
+def full_thread(ig, cid):
+    try:
+        replies = list(ig.edge(f"{cid}/replies", fields="id,username,from{id,username}", limit=50))
+    except InstagramError:
+        replies = list(ig.edge(f"{cid}/replies", fields="id,username", limit=50))
+    if ours(replies, ig):
+        return replies
+    for r in replies:
+        if not (r.get("username") or (r.get("from") or {}).get("username") or (r.get("from") or {}).get("id")):
+            if r.get("id"):
+                r.update(ig._call("GET", r["id"], fields="id,username,from{id,username}"))
+            if not (r.get("username") or (r.get("from") or {}).get("username") or (r.get("from") or {}).get("id")):
+                raise InstagramError("unidentified reply author")
+    return replies
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
@@ -236,13 +257,13 @@ def main(argv=None) -> int:
             try:
                 comments = list(ig.edge(
                     f"{m['id']}/comments",
-                    fields="id,text,username,from{id,username},timestamp,replies{username,from{id,username}}",
+                    fields="id,text,username,from{id,username},timestamp,replies{id,username,from{id,username}}",
                     limit=50,
                 ))
             except InstagramError:
                 comments = list(ig.edge(
                     f"{m['id']}/comments",
-                    fields="id,text,username,timestamp,replies{username}", limit=50,
+                    fields="id,text,username,timestamp,replies{id,username}", limit=50,
                 ))
             for c in comments:
                 c["username"] = c.get("username") or (c.get("from") or {}).get("username")
@@ -310,9 +331,11 @@ def main(argv=None) -> int:
                 if reply:
                     remaining -= 1
                 try:
-                    replies += list(ig.edge(f"{cid}/replies", fields="id,username", limit=50))
-                    if any(not (r.get("username") or (r.get("from") or {}).get("username")) for r in replies):
+                    full = full_thread(ig, cid)
+                    if not ours(full, ig) and any(not r.get("username") and not r.get("from") and
+                            not any(x.get("id") and x["id"] == r.get("id") for x in full) for r in replies):
                         raise InstagramError("unidentified reply author")
+                    replies = full
                 except InstagramError as e:
                     scan["error"] = True
                     state["seen"][cid] = previous if failed else {

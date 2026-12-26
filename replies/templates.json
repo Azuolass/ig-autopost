@@ -241,7 +241,8 @@
         "\\bsell\\b",
         "where (to|do i|can i|should i) go",
         "\\baccess to (these|this|them|it)\\b",
-        "where (are|is) (these|this|they|it) (sold|from)"
+        "where (are|is) (these|this|they|it) (sold|from)",
+        "^[¿¡ ]*c[oó]mo (?:comprar|compro|puedo comprar)(?: (?:esto|uno|una))?\\s*[?!.]*$"
       ],
       "reply": "link in bio 👀"
     },
@@ -369,7 +370,8 @@
       "💵",
       "🖤",
       "👊",
-      "\\bsupport(ing|s)?\\b"
+      "\\bsupport(ing|s)?\\b",
+      "^this post did not miss[!. ]*$"
     ],
     "replies": [
       "appreciate you. 🫡",
