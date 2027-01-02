@@ -241,16 +241,6 @@ def main(argv=None) -> int:
         raise RuntimeError("Unexpected Instagram account")
     state = load_state()
     media = watch.select(ig, state, cfg, now, STATE_FILE.with_name("likes.json"))
-    # One reviewed batch. Match exact text on its original album only.
-    import hashlib
-    reviewed = {'18136534753806587': {'f8b7a1a17d80680d1c63c27527d38968abe739d31bf400adaf2c143064b045f1': 'where_to_buy', '772d42ec7be5365af2aa52f806fd3ace64bf343494641a51e028e4c39b8c4454': 'where_to_buy', 'c8751e9963098de5c3c43b063979d380ea72b7a84f14f820982ae8e20361a42c': 'price'}, '17997479967069825': {'156b9a9a5691053a4efee26fab6e45a263e03df2295d075a17faf758495c9861': 'where_to_buy'}, '18221787514357772': {'16f3eda7b611d11c6e8973ea6c9d93cb98c43fbdd2a1ced1a44ccc7b13d4f13c': 'where_to_buy'}, '18178121251458932': {'bfcb41efc15721c4a3de7f71cbeae2c6e684300be19416f04aac66d59d9107f8': 'where_to_buy'}, '18142409782627632': {'0578989112b8642ee5f3fbdd483f236754d396def822f59d55fa280e502e6339': 'praise', '1e557bb616c0f5ba9b83414f851f1887a5f099fe7adf990d726d7a1d50128294': 'emoji'}, '17946327117385513': {'f6099064bc1ab8aa0359340678e5cf9fbc2544225e53e29ce24d461e1aa42ba1': 'praise', 'b020508f6045827d42208bfa094b15ad70278af6bb3c4d0bc9608b14ead21320': 'emoji', '0e02411b62b24a40f5b6a3a1daac35311b6347db776272ce32e3d1754d90efe4': 'emoji', '0243622564b13a2692de6775a6ee3232e9fde79b5948e92c29f595d4d0ea17c6': 'emoji'}, '18083705306408826': {'53821ade1a5e4b38e3fa9be035a14f69fa753da165b2b9b83e475408eea43646': 'agreement', '714bd2ad2a61e4c5a10a75077656d9174e6e5781c3d770e6c9385d1fe30cc913': 'emoji'}, '18175411765466783': {'1443edc5eb1c26a38fa00cb68ab31fe3082fff58555c6fd2a9ae25272a0a3a36': 'agreement', '3e07260886c8291252a0a893b9fe93e2fa5e5e2e6101426d382366ed169913df': 'agreement'}, '18654736921021801': {'7baf9daf9a1f3c509192c1eb72dd177f95f2f4af4f784869c12fc03d2562dffd': 'agreement'}}
-    if not args.dry_run and now.isoformat() < '2027-01-02T09:10:00+00:00':
-        extra = [{'id': mid} for mid in reviewed if mid in state['carousel_ids']
-                 and state['scans'].get(mid,{}).get('review')
-                 and state['scans'][mid]['at'] < '2027-01-02T08:37:00']
-        media = extra + [x for x in media if x['id'] not in {e['id'] for e in extra}]
-    else:
-        reviewed = {}
     # a dry run shows decisions for existing comments too, and saves nothing
     first_run = not state.get("initialized") and not args.dry_run
     rng = random.Random()
@@ -338,15 +328,6 @@ def main(argv=None) -> int:
                 matcher.is_emoji_only(text) or matcher.is_praise(text)
             ):
                 reply, ids, reason = None, [], "no match"
-            if (not reply and not attempts and action in ('no match','unclear sentence','unanswered question')
-                    and reason in ('no match','unclear sentence','unanswered question') and ts < '2027-01-02'):
-                fingerprint = hashlib.sha256((m['id']+'\n'+' '.join(text.split())).encode()).hexdigest()
-                approved = reviewed.get(m['id'], {}).get(fingerprint)
-                if approved:
-                    copy = {t['id']:t['reply'] for t,_ in matcher.templates if not t.get('alert')}
-                    copy.update(emoji='🔥', praise='appreciate you. 🫡', agreement='💯')
-                    if approved in copy:
-                        reply, ids, alert, reason = copy[approved], [approved,'review-0102'], False, approved if approved in ('emoji','agreement','praise') else 'template'
             if reply and remaining <= 0:
                 if previous:
                     state["seen"][cid] = previous
